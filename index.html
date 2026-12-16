@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbin Angin AR</title>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  #panel { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 10;
+           background: #0d2b45; color: #fff; border-radius: 12px; padding: 12px; }
+  #info { margin: 0 0 10px; line-height: 1.4; }
+  button { font: inherit; padding: 8px 14px; margin-right: 6px; border: 0;
+           border-radius: 8px; background: #ffc83d; color: #0d2b45; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <p id="info">Arahkan kamera ke marker, lalu ketuk komponen turbin.</p>
+  <button id="btnCasing">Lihat dalam nacelle</button>
+  <button id="btnPutar">Hentikan rotor</button>
+</div>
+
+<a-scene mindar-image="imageTargetSrc: targets.mind" turbin
+         color-space="sRGB" vr-mode-ui="enabled: false"
+         device-orientation-permission-ui="enabled: false">
+  <a-assets>
+    <a-asset-item id="model" src="turbin.glb"></a-asset-item>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity light="type: ambient; intensity: 1.2"></a-entity>
+  <a-entity light="type: directional; intensity: 1.5" position="1 1 2"></a-entity>
+  <a-entity mindar-image-target="targetIndex: 0" id="target">
+    <a-gltf-model id="turbin" src="#model" rotation="90 0 0" scale="0.2 0.2 0.2"></a-gltf-model>
+  </a-entity>
+</a-scene>
+
+<script>
+const INFO = {
+  Menara: "Menara: menopang nacelle di ketinggian, tempat angin lebih kencang.",
+  Casing: "Nacelle: rumah pelindung komponen penggerak dan pembangkit.",
+  Rangka: "Rangka nacelle: dudukan seluruh komponen penggerak.",
+  Hub: "Hub: menyatukan bilah dan meneruskan putaran ke poros.",
+  Bilah_1: "Bilah rotor: menangkap energi angin dengan gaya angkat.",
+  Bilah_2: "Bilah rotor: menangkap energi angin dengan gaya angkat.",
+  Bilah_3: "Bilah rotor: menangkap energi angin dengan gaya angkat.",
+  Poros: "Poros utama: meneruskan putaran hub ke gearbox.",
+  Gearbox: "Gearbox: menaikkan kecepatan putaran untuk generator.",
+  Rem: "Rem: menahan rotor saat perawatan atau darurat.",
+  Kopling: "Kopling: menghubungkan gearbox dengan generator.",
+  Generator: "Generator: mengubah energi gerak menjadi listrik.",
+  Yaw: "Sistem yaw: memutar nacelle agar menghadap arah angin.",
+  Anemometer: "Anemometer: mengukur kecepatan angin.",
+  Wind_Vane: "Wind vane: mendeteksi arah angin."
+};
+
+AFRAME.registerComponent("turbin", {
+  init() {
+    const teks = document.getElementById("info");
+    const model = document.getElementById("turbin");
+    const target = document.getElementById("target");
+    const bagian = n => model.object3D.getObjectByName(n);
+    const terlihat = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    this.putar = true;
+
+    document.getElementById("btnCasing").onclick = e => {
+      const c = bagian("Casing");
+      if (!c) return;
+      c.visible = !c.visible;
+      e.target.textContent = c.visible ? "Lihat dalam nacelle" : "Tutup nacelle";
+    };
+    document.getElementById("btnPutar").onclick = e => {
+      this.putar = !this.putar;
+      e.target.textContent = this.putar ? "Hentikan rotor" : "Putar rotor";
+    };
+
+    // Ketuk komponen untuk menampilkan penjelasan
+    window.addEventListener("click", e => {
+      if (e.target.tagName !== "CANVAS" || !target.object3D.visible) return;
+      const r = e.target.getBoundingClientRect();
+      const titik = new THREE.Vector2(
+        ((e.clientX - r.left) / r.width) * 2 - 1,
+        -((e.clientY - r.top) / r.height) * 2 + 1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(titik, this.el.camera);
+      const kena = ray.intersectObject(model.object3D, true).find(h => terlihat(h.object));
+      for (let o = kena && kena.object; o; o = o.parent) {
+        if (INFO[o.name]) { teks.textContent = INFO[o.name]; break; }
+      }
+    });
+  },
+  tick(waktu, delta) {
+    const rotor = document.getElementById("turbin").object3D.getObjectByName("Rotor");
+    if (rotor && this.putar) rotor.rotation.z -= delta * 0.0015;
+  }
+});
+</script>
+</body>
+</html>
